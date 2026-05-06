@@ -12,8 +12,6 @@ Agente que responde preguntas sobre certificaciones a partir de un PDF, implemen
 | Entregable | Ubicación |
 | --- | --- |
 | Notebook con la función `answer(pregunta) -> respuesta` | [`notebooks/rag_demo.ipynb`](notebooks/rag_demo.ipynb) |
-| Documento breve de diseño | [`docs/informe.md`](docs/informe.md) |
-| Video explicativo | (lo graba el autor por separado) |
 
 ## Estructura
 
