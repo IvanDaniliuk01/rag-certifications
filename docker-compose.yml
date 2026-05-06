@@ -1,0 +1,111 @@
+services:
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: rag_qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: rag_ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  embedding-service:
+    build: ./services/embedding-service
+    container_name: rag_embedding
+    restart: unless-stopped
+    environment:
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:?Falta EMBEDDING_MODEL en .env (cp .env.example .env)}
+      HF_HOME: /root/.cache/huggingface
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; urllib.request.urlopen('http://localhost:8001/health'); sys.exit(0)\" || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  ingestion-service:
+    build: ./services/ingestion-service
+    container_name: rag_ingestion
+    restart: unless-stopped
+    depends_on:
+      qdrant:
+        condition: service_started
+      embedding-service:
+        condition: service_healthy
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      EMBEDDING_URL: http://embedding-service:8001
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:?Falta QDRANT_COLLECTION en .env (cp .env.example .env)}
+      EMBED_DIM: ${EMBED_DIM:?Falta EMBED_DIM en .env (cp .env.example .env)}
+      CHUNK_SIZE: ${CHUNK_SIZE:?Falta CHUNK_SIZE en .env (cp .env.example .env)}
+      CHUNK_OVERLAP: ${CHUNK_OVERLAP:?Falta CHUNK_OVERLAP en .env (cp .env.example .env)}
+    volumes:
+      - ./docs:/docs:ro
+    ports:
+      - "8002:8002"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; urllib.request.urlopen('http://localhost:8002/health'); sys.exit(0)\" || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  rag-service:
+    build: ./services/rag-service
+    container_name: rag_api
+    restart: unless-stopped
+    depends_on:
+      qdrant:
+        condition: service_started
+      embedding-service:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      EMBEDDING_URL: http://embedding-service:8001
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:?Falta OLLAMA_MODEL en .env (cp .env.example .env)}
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:?Falta QDRANT_COLLECTION en .env (cp .env.example .env)}
+      TOP_K: ${TOP_K:?Falta TOP_K en .env (cp .env.example .env)}
+      CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:?Falta CORS_ALLOW_ORIGINS en .env (cp .env.example .env)}
+    ports:
+      - "8003:8003"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; urllib.request.urlopen('http://localhost:8003/health'); sys.exit(0)\" || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  web-ui:
+    build:
+      context: ./services/web-ui
+      args:
+        VITE_RAG_URL: ${VITE_RAG_URL:?Falta VITE_RAG_URL en .env (cp .env.example .env)}
+    container_name: rag_web
+    restart: unless-stopped
+    depends_on:
+      - rag-service
+    ports:
+      - "8080:80"
+
+volumes:
+  qdrant_data:
+  ollama_models:
+  hf_cache:

@@ -1,0 +1,36 @@
+# Entorno
+.env
+.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Node / frontend
+node_modules/
+dist/
+.vite/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Caches locales
+.cache/
+.hf_cache/
+
+# IDE
+.vscode/
+.idea/
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Zone.Identifier de WSL/Windows
+*:Zone.Identifier
+
+.claude

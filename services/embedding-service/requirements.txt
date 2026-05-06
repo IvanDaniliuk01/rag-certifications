@@ -1,0 +1,7 @@
+# torch se instala por separado desde https://download.pytorch.org/whl/cpu en el Dockerfile
+# (variante CPU-only para reducir el tamano de la imagen de ~3GB a ~600MB)
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
+pydantic==2.10.3
+pydantic-settings==2.7.0
+sentence-transformers==3.3.1
